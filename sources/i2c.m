@@ -16,11 +16,15 @@ static int getBytesUsed(UInt8* data) {
     return bytes;
 }
 
+static UInt8 inputAddressForAttribute(UInt8 attrCode) {
+    return attrCode == INPUT_ALT ? ALTERNATE_INPUT_ADDRESS : DEFAULT_INPUT_ADDRESS;
+}
+
 // Function to get ready for DDC operations for a specific display attribute
 DDCPacket createDDCPacket(UInt8 attrCode) {
     DDCPacket packet = {};
     packet.data[2] = attrCode;
-    packet.inputAddr = packet.data[2] == INPUT_ALT ? ALTERNATE_INPUT_ADDRESS : DEFAULT_INPUT_ADDRESS;
+    packet.inputAddr = inputAddressForAttribute(attrCode);
     return packet;
 }
 
@@ -76,7 +80,7 @@ IOReturn performDDCWrite(IOAVServiceRef avService, DDCPacket *packet) {
 // out, result 0x00 carries a value and 0x01 means the display doesn't support the code (as ddcutil reads it).
 // Some displays (e.g. LG 27UP85NP-W) return the I2C sub-address (inputAddr) in place of the length byte, while the
 // checksum is still computed over the real length byte 0x88: such a reply is accepted as if byte 1 were 0x88.
-DDCReplyStatus checkDDCReply(UInt8 *data, UInt8 attrCode, UInt8 inputAddr) {
+DDCReplyStatus checkDDCReplyWithInputAddress(UInt8 *data, UInt8 attrCode, UInt8 inputAddr) {
     if (data[0] != 0x6E || (data[1] != 0x88 && data[1] != inputAddr) || data[2] != 0x02 || data[4] != attrCode) {
         return DDC_REPLY_INVALID;
     }
@@ -94,6 +98,10 @@ DDCReplyStatus checkDDCReply(UInt8 *data, UInt8 attrCode, UInt8 inputAddr) {
         return DDC_REPLY_UNSUPPORTED;
     }
     return DDC_REPLY_INVALID;
+}
+
+DDCReplyStatus checkDDCReply(UInt8 *data, UInt8 attrCode) {
+    return checkDDCReplyWithInputAddress(data, attrCode, inputAddressForAttribute(attrCode));
 }
 
 DDCValue convertI2CtoDDC(char *i2cBytes) {
